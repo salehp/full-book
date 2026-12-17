@@ -419,4 +419,4 @@ Notes on the shapes (all in `backend/fullbook/domain/models.py`):
 | `evals/` | scenarios with known answers, the harness and its report |
 | `infra/` | `postgres/init` (roles and database only), `terraform/` (validated, never applied), `scripts/` (the smoke test and the trace check) |
 | `compose.yaml`, `compose.debug.yaml`, `Makefile`, `infra/ci/ci.yml`, `README.md`, `.env.example` | the stack, the commands, the CI workflow, the main README |
-| `docs/` | `README.md` (the index), `walkthrough.md`, `configuration.md`, `testing.md`, `architecture/`, `adr/` and `images/` |
+| `docs/` | `README.md` (the index), `walkthrough.md`, `solution-design.md`, `configuration.md`, `testing.md`, `architecture/`, `adr/` and `images/` |

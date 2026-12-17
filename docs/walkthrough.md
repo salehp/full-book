@@ -1,7 +1,7 @@
 # Full Book: a ten-minute walk-through
 
 Ten steps through the running app. Start the stack first with `make up`, as
-the [main README](../README.md#quickstart) describes, and open
+the [main README](../README.md#app-setup) describes, and open
 http://localhost:8000.
 
 Every step works with no key. Approving a plan changes the demo data.
@@ -156,5 +156,5 @@ The page is read from the running code, not written by hand. It lists:
 ## Afterwards
 
 Run `make demo-reset` to put the demo back as it was at first start. The
-[main README](../README.md#solution-design) explains the design behind what
+[main README](../README.md#agent-setup) explains the design behind what
 you saw.

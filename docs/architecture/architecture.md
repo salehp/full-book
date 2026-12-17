@@ -247,8 +247,8 @@ infra/
   postgres/init/         roles and database only
   terraform/             the cloud path: validated, never applied
   scripts/               smoke.sh, traces.sh
-docs/                    README.md (the index), walkthrough.md, configuration.md, testing.md,
-                         architecture/, adr/, images/
+docs/                    README.md (the index), walkthrough.md, solution-design.md,
+                         configuration.md, testing.md, architecture/, adr/, images/
 ```
 
 ## 8. Tests and checks

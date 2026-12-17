@@ -2,7 +2,7 @@
 
 What to do if the stack does not start, and how to change a setting, run a
 language model, reset the demo, see traces and run one part outside its
-container. The [main README](../README.md) has the quickstart. A first run
+container. The [main README](../README.md#app-setup) has the quickstart. A first run
 that starts needs nothing here.
 
 ## If it does not start
