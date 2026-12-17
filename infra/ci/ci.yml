@@ -1,0 +1,187 @@
+name: ci
+
+# Every job runs with no model key. Tests, the evaluations and the smoke test
+# use the scripted model.
+#
+# The steps run the same checks as the Makefile targets a developer runs
+# locally. Some call `make`, and the others run the commands those targets use.
+#
+# This workflow is not switched on in this repository and has never run on
+# GitHub. GitHub Actions only runs files in .github/workflows, so copying this
+# file there switches it on.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+
+jobs:
+  gateways:
+    name: Gateways tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: gateways/constraints.txt
+      - name: Install, with every version pinned
+        run: python -m pip install -c gateways/constraints.txt -e "gateways[dev]"
+      - name: Test
+        working-directory: gateways
+        run: python -m pytest -q
+
+  backend:
+    name: Backend tests and evaluations
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fullbook
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d fullbook"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      # The role the app runs as, and the role that owns the tables. Only the
+      # tests of the migration code use the second one.
+      TEST_DATABASE_URL: postgresql://fullbook_app:fullbook_app@localhost:5432/fullbook
+      TEST_ADMIN_DATABASE_URL: postgresql://fullbook_owner:fullbook_owner@localhost:5432/fullbook
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/constraints.txt
+      # A service container starts before the checkout, so it cannot mount the
+      # init directory the way Compose does. The same file is applied here. It
+      # creates the two roles and no table: the tests create the tables through
+      # the migration code, as the migrate job does in Compose.
+      - name: Create the roles
+        run: |
+          for file in infra/postgres/init/*.sql; do
+            psql --set ON_ERROR_STOP=1 "postgresql://postgres:postgres@localhost:5432/fullbook" --file "$file"
+          done
+      - name: Install, with every version pinned
+        # The backend tests drive the real gateways in memory, so both
+        # projects are installed.
+        run: python -m pip install -c backend/constraints.txt -e "gateways[dev]" -e "backend[dev]"
+      - name: Test
+        working-directory: backend
+        run: python -m pytest -q
+      - name: Evaluations
+        # A gate: the command exits with an error if any scenario fails.
+        run: python -m evals.run
+
+  python-lint:
+    name: Python lint, import contracts and types
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/constraints.txt
+      - name: Install
+        run: python -m pip install -c backend/constraints.txt -e "gateways[dev]" -e "backend[dev]"
+      # The same commands as `make lint-python`. The rules are in the two pyproject files.
+      - name: Ruff, backend and evaluations
+        working-directory: backend
+        run: ruff check . ../evals && ruff format --check . ../evals
+      - name: Ruff, gateways
+        working-directory: gateways
+        run: ruff check . && ruff format --check .
+      - name: Import contracts
+        working-directory: backend
+        run: lint-imports
+      - name: Type check
+        working-directory: backend
+        run: mypy
+
+  web:
+    name: Web typecheck, lint, test, build and generated types
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/constraints.txt
+      - run: npm ci
+        working-directory: web
+      # Fails if the API changed and the web app's types were not generated again.
+      - name: The OpenAPI document and the mock's controls are current
+        run: |
+          python -m pip install -c backend/constraints.txt -e "gateways[dev]" -e "backend[dev]"
+          cd backend
+          python -m fullbook.api.openapi | diff -u ../web/src/api/openapi.json -
+          python -m fullbook.api.openapi --controls | diff -u ../web/src/mock/controls.json -
+      - name: The generated TypeScript types are current
+        working-directory: web
+        run: npm run check:types
+      - run: npm run typecheck
+        working-directory: web
+      - run: npm run lint
+        working-directory: web
+      - run: npm test
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+
+  compose:
+    name: Compose smoke test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the Compose files, with no .env file present
+        run: |
+          docker compose config --quiet
+          docker compose --profile admin --profile traces config --quiet
+          docker compose -f compose.yaml -f compose.debug.yaml config --quiet
+      # Brings the real stack up, then checks health, the seeded queue, that the
+      # app holds no owner credential and that the gateways refuse a stranger.
+      - name: Start the stack and run the smoke test
+        run: make smoke
+      - name: Reset the demo through the admin job
+        run: make demo-reset && sh infra/scripts/smoke.sh
+      - name: Logs, if anything failed
+        if: failure()
+        run: docker compose logs --tail 200
+      - name: Stop
+        if: always()
+        run: make clean
+
+  terraform:
+    name: Terraform fmt and validate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Validated here and never applied. No cloud credentials are configured.
+      - name: Format check and validate
+        run: make tf-validate

@@ -1,0 +1,198 @@
+# Full Book: the whole product on one laptop.
+#
+#   docker compose up --build
+#
+# Three long-running services (postgres, gateways, app) and one job that runs
+# before the app (migrate). Every setting has a working default, so no .env
+# file is needed. To change a setting, copy .env.example to .env.
+# Ports are published on 127.0.0.1 only, because the passwords are defaults.
+# The gateways publish no port at all: see the note on that service.
+#
+# Two more services start only when asked for:
+#   make demo-reset                          the admin job that clears and reseeds the demo
+#   docker compose --profile traces up       a local trace viewer (see the jaeger service)
+
+name: fullbook
+
+# Settings that more than one service must agree on. Each service is given
+# only the ones it uses.
+x-shared-keys:
+  approval: &approval-key ${APPROVAL_SIGNING_KEY:-dev-only-change-me}
+  caller: &caller-key ${CALLER_SIGNING_KEY:-dev-only-caller-key}
+  admin: &admin-secret ${GATEWAYS_ADMIN_SECRET:-dev-only-admin-secret}
+  app-db: &app-database-url ${DATABASE_URL:-postgresql://fullbook_app:fullbook_app@postgres:5432/fullbook}
+  owner-db: &owner-database-url ${ADMIN_DATABASE_URL:-postgresql://fullbook_owner:fullbook_owner@postgres:5432/fullbook}
+  environment: &environment ${ENVIRONMENT:-dev}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      # The superuser. It runs the SQL in infra/postgres/init once, on first
+      # start. That SQL creates the database and the two roles: fullbook_owner,
+      # which owns the tables, and fullbook_app, which the app runs as. It
+      # creates no table. The migrate job below does that.
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: fullbook
+    volumes:
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      # Over TCP on purpose. While the init SQL runs, Postgres listens on a
+      # socket only, so this check stays red until the roles exist.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U \"$$POSTGRES_USER\" -d fullbook"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  # A one-shot job: create or update the tables, then exit. It is the only
+  # service in a normal start that is given the owner connection. The app
+  # starts after it has finished and never holds that connection.
+  migrate:
+    build: &app-build
+      context: .
+      dockerfile: backend/Dockerfile
+    image: fullbook-app
+    command: ["python", "-m", "fullbook.stores.migrate"]
+    restart: "no"
+    healthcheck:
+      disable: true
+    environment:
+      ENVIRONMENT: *environment
+      ADMIN_DATABASE_URL: *owner-database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gateways:
+    build:
+      context: ./gateways
+    environment:
+      ENVIRONMENT: *environment
+      AS_OF_DATE: ${AS_OF_DATE:-2026-12-15}
+      SEED: ${SEED:-20261215}
+      # Verifies the approval token on a release.
+      APPROVAL_SIGNING_KEY: *approval-key
+      # Verifies the caller token that every tool call must carry.
+      CALLER_SIGNING_KEY: *caller-key
+      # What POST /admin/reset must carry. Only the demo reset job has it.
+      GATEWAYS_ADMIN_SECRET: *admin-secret
+      # Where the gateways keep their generated stores.
+      DATA_DIR: /data
+    volumes:
+      - gateways-data:/data
+    # No port is published to the host. Only the app reaches the gateways, over
+    # the Compose network, and every call it makes carries a signed caller token.
+    # To reach the gateways from the host while debugging, add the override file:
+    #   docker compose -f compose.yaml -f compose.debug.yaml up --build
+    expose:
+      - "8100"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+
+  app:
+    build: *app-build
+    image: fullbook-app
+    environment:
+      ENVIRONMENT: *environment
+      AS_OF_DATE: ${AS_OF_DATE:-2026-12-15}
+      GATEWAYS_URL: ${GATEWAYS_URL:-http://gateways:8100}
+      # A gateway that lives somewhere else, as JSON: {"name": "https://host/mcp"}.
+      GATEWAY_URLS: ${GATEWAY_URLS:-}
+      # The role the app runs as. It cannot update or delete audit rows, and it
+      # cannot create, alter or drop a table. The app is not given
+      # ADMIN_DATABASE_URL or GATEWAYS_ADMIN_SECRET. A test checks that.
+      DATABASE_URL: *app-database-url
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-scripted}
+      MODEL_NAME: ${MODEL_NAME:-claude-sonnet-5-5}
+      CHECKER_MODEL_PROVIDER: ${CHECKER_MODEL_PROVIDER:-}
+      CHECKER_MODEL_NAME: ${CHECKER_MODEL_NAME:-}
+      MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-120}
+      MODEL_MAX_RETRIES: ${MODEL_MAX_RETRIES:-2}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Signs the approval token and the caller token. Two different keys.
+      APPROVAL_SIGNING_KEY: *approval-key
+      CALLER_SIGNING_KEY: *caller-key
+      CALLER_TOKEN_LIFETIME_SECONDS: ${CALLER_TOKEN_LIFETIME_SECONDS:-60}
+      # The kill switch (rule R11) and the run budget (rule R10).
+      AGENT_TOOLS_ENABLED: ${AGENT_TOOLS_ENABLED:-true}
+      DISABLED_TOOLS: ${DISABLED_TOOLS:-}
+      RUN_MAX_TOOL_CALLS: ${RUN_MAX_TOOL_CALLS:-0}
+      RUN_MAX_MODEL_CALLS: ${RUN_MAX_MODEL_CALLS:-0}
+      AUTO_SEED: ${AUTO_SEED:-1}
+      # Empty means no trace is exported. With the traces profile, set it to
+      # http://jaeger:4318 (see the jaeger service).
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      gateways:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      # On first start the app answers at once and prepares the overnight queue
+      # in the background. The start period only allows for a slow first boot.
+      start_period: 60s
+
+  # The demo reset. An admin job, not an endpoint: it drops and recreates the
+  # app's tables, restores the gateways' data, and seeds the queue again with
+  # the scripted model. It starts only through `make demo-reset`, which stops
+  # the app first and starts it again afterwards.
+  demo-reset:
+    profiles: ["admin"]
+    build: *app-build
+    image: fullbook-app
+    command: ["python", "-m", "fullbook.jobs.reset"]
+    restart: "no"
+    healthcheck:
+      disable: true
+    environment:
+      ENVIRONMENT: *environment
+      AS_OF_DATE: ${AS_OF_DATE:-2026-12-15}
+      GATEWAYS_URL: ${GATEWAYS_URL:-http://gateways:8100}
+      DATABASE_URL: *app-database-url
+      ADMIN_DATABASE_URL: *owner-database-url
+      GATEWAYS_ADMIN_SECRET: *admin-secret
+      APPROVAL_SIGNING_KEY: *approval-key
+      CALLER_SIGNING_KEY: *caller-key
+      MODEL_PROVIDER: scripted
+    depends_on:
+      postgres:
+        condition: service_healthy
+      gateways:
+        condition: service_healthy
+
+  # A local trace viewer. It starts only with the traces profile:
+  #
+  #   OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 docker compose --profile traces up --build
+  #
+  # Then open http://localhost:16686 and pick the service "fullbook-app".
+  # `make traces` does both and checks that traces arrive.
+  jaeger:
+    profiles: ["traces"]
+    image: jaegertracing/all-in-one:1.76.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:16686:16686"
+    expose:
+      - "4318"
+
+volumes:
+  postgres-data:
+  gateways-data:

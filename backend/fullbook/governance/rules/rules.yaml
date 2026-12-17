@@ -1,0 +1,167 @@
+# Full Book policy rules. The logic is plain Python in governance/policy.py;
+# this file holds the wording and the numbers, with a version on each rule.
+#
+# The file is checked when it is loaded. Every rule below must be present once,
+# its parameters must have exactly the keys the rule expects, and `applies_to`
+# may only name a recommendation kind or an action. A mistake here stops the
+# service at start. It does not wait for a decision to fail.
+#
+# Recommendation rules run in this order and stop at the first refusal, so a
+# refusal always names one rule: R1, R9, R2, R3, R7. A recommendation rule runs
+# for the kinds listed in its `applies_to`.
+version: "2026.12.15-4"
+rules:
+  - id: R1-record-fresh
+    version: "1.0"
+    title: Customer record is up to date
+    description: >-
+      A recommendation is refused if the customer record was last reviewed more
+      than 365 days before today. Only a request for updated details may be made.
+    applies_to: [invest_cash, reinvest_maturing_cd, consolidate_held_away, schedule_review]
+    parameters:
+      max_age_days: 365
+
+  - id: R9-amount-on-record
+    version: "1.0"
+    title: The amount fits the kind and the records
+    description: >-
+      An amount must be above zero. Investing cash and reinvesting a deposit
+      need an amount. A request for details and a review carry none. A
+      reinvestment may not be more than the certificates of deposit that mature
+      within 60 days. An amount held outside the bank may not be more than the
+      estimate from payments on record. The policy reads both from the bank's
+      records. It does not take them from the proposal.
+    applies_to: [invest_cash, reinvest_maturing_cd, consolidate_held_away, request_data, schedule_review]
+    parameters:
+      maturity_window_days: 60
+
+  - id: R2-shelf-and-suitability
+    version: "1.1"
+    title: Product is on the shelf and suits the customer
+    description: >-
+      Investing cash and reinvesting a deposit must name a portfolio. A
+      recommendation that names a portfolio is refused if the portfolio is not
+      on the approved shelf, if its risk band is above the customer's risk
+      tolerance on record, or if the amount is below the portfolio's minimum.
+    applies_to: [invest_cash, reinvest_maturing_cd, consolidate_held_away, schedule_review, request_data]
+    parameters:
+      risk_order: [conservative, balanced, growth]
+
+  - id: R3-cash-floor
+    version: "1.0"
+    title: Enough cash stays in the bank
+    description: >-
+      Investing cash is refused if it would leave less liquid cash than six
+      months of spending plus the commitments due within 12 months. The refusal
+      states the most that would pass, rounded down to the nearest $100.
+    applies_to: [invest_cash]
+    parameters:
+      months_of_spending: 6
+      commitment_window_days: 365
+      round_down_to: 100
+
+  - id: R7-large-amount
+    version: "1.0"
+    title: Large amounts get a full review
+    description: >-
+      A recommendation above $250,000 is allowed, but the plan cannot use the
+      fast lane. It goes to full review.
+    applies_to: [invest_cash, reinvest_maturing_cd]
+    parameters:
+      review_above: 250000
+
+  - id: R4-no-outreach-if-opted-out
+    version: "1.0"
+    title: No outreach to customers who opted out
+    description: >-
+      A meeting invitation may not be drafted for a customer who has opted out
+      of marketing contact. The plan is still prepared and is held. The rule is
+      checked again when a plan is approved.
+    applies_to: [create_meeting_invite]
+    parameters: {}
+
+  - id: R5-approval-token
+    version: "1.2"
+    title: A person approved this plan version
+    description: >-
+      A draft is released only with a signed approval token for this plan
+      version. The token is issued from the stored approval when a person
+      approves, names that person and their role, and lasts 10 minutes. The
+      app holds the token to the version of the plan in its own plan store,
+      and the drafts gateway checks the token again on its side.
+    applies_to: [release_draft]
+    parameters:
+      token_lifetime_seconds: 600
+
+  - id: R6-tool-scope
+    version: "1.1"
+    title: Agents and people only call the tools in their scope
+    description: >-
+      Every tool call is checked against the caller's scope. A call outside the
+      scope, or to a tool that does not exist, is refused and recorded. The
+      caller is told the same for both, and the record says which it was. A
+      signed-in person has a read-only scope for the screens. Finding a tool
+      through discovery grants nothing: the scope is checked on every call.
+    applies_to: [call_tool]
+    parameters: {}
+
+  - id: R8-full-review-approver
+    version: "1.1"
+    title: Full review needs a supervisor
+    description: >-
+      A plan in the full-review lane can be approved only by a user whose role
+      is supervisor. The lane is worked out again at approval, on the plan
+      after any edits and from the customer's record as it is then. So neither
+      an edit nor a record that changed while the plan waited avoids this
+      rule. An approval can move a plan into full review and never out of it.
+      An advisor or a supervisor may approve a plan in the fast lane.
+    applies_to: [approve_plan]
+    parameters:
+      approver_role: supervisor
+
+  - id: R10-run-budget
+    version: "1.1"
+    title: A run has a budget of tool calls and model calls
+    description: >-
+      An agent's work on one household in one run may make at most 60 tool
+      calls and 20 model calls. Every attempt at a tool call counts, whether
+      it then runs, is refused or is not valid. The next call is refused and
+      the run stops.
+      The settings RUN_MAX_TOOL_CALLS and RUN_MAX_MODEL_CALLS can lower these
+      numbers. They cannot raise them. Only calls by agents count. Reads by
+      the policy, the release code and people do not.
+    applies_to: [spend_budget]
+    parameters:
+      max_tool_calls: 60
+      max_model_calls: 20
+
+  - id: R11-tools-switched-off
+    version: "1.1"
+    title: Tool calls can be switched off
+    description: >-
+      Setting AGENT_TOOLS_ENABLED to false refuses every tool call by an
+      agent. DISABLED_TOOLS names single tools that nobody may call. Both are
+      read when the app starts, so a change takes a restart. The switch is
+      judged before the caller's scope, on every tool call.
+    applies_to: [call_tool]
+    parameters: {}
+
+  - id: R12-run-binding
+    version: "1.0"
+    title: A run touches only its own household and plan
+    description: >-
+      The planner, the checker, the policy and the release code work on one
+      household. The household and the plan of a tool call are taken from the
+      run. A call that names another household or plan is refused. The insight
+      scan, the Ask agent and signed-in people read across the whole book.
+    applies_to: [bind_to_run]
+    parameters: {}
+
+  - id: R13-checked-before-draft
+    version: "1.0"
+    title: Only a checked plan is drafted
+    description: >-
+      A plan document or a meeting invitation is saved as a draft only for the
+      stored version of a plan that has passed the check step.
+    applies_to: [create_draft]
+    parameters: {}

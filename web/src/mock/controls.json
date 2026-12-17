@@ -1,0 +1,660 @@
+{
+  "rules": [
+    {
+      "rule_id": "R1-record-fresh",
+      "version": "1.0",
+      "title": "Customer record is up to date",
+      "description": "A recommendation is refused if the customer record was last reviewed more than 365 days before today. Only a request for updated details may be made.",
+      "applies_to": [
+        "invest_cash",
+        "reinvest_maturing_cd",
+        "consolidate_held_away",
+        "schedule_review"
+      ],
+      "parameters": {
+        "max_age_days": 365
+      }
+    },
+    {
+      "rule_id": "R2-shelf-and-suitability",
+      "version": "1.1",
+      "title": "Product is on the shelf and suits the customer",
+      "description": "Investing cash and reinvesting a deposit must name a portfolio. A recommendation that names a portfolio is refused if the portfolio is not on the approved shelf, if its risk band is above the customer's risk tolerance on record, or if the amount is below the portfolio's minimum.",
+      "applies_to": [
+        "invest_cash",
+        "reinvest_maturing_cd",
+        "consolidate_held_away",
+        "schedule_review",
+        "request_data"
+      ],
+      "parameters": {
+        "risk_order": [
+          "conservative",
+          "balanced",
+          "growth"
+        ]
+      }
+    },
+    {
+      "rule_id": "R3-cash-floor",
+      "version": "1.0",
+      "title": "Enough cash stays in the bank",
+      "description": "Investing cash is refused if it would leave less liquid cash than six months of spending plus the commitments due within 12 months. The refusal states the most that would pass, rounded down to the nearest $100.",
+      "applies_to": [
+        "invest_cash"
+      ],
+      "parameters": {
+        "months_of_spending": 6,
+        "commitment_window_days": 365,
+        "round_down_to": 100.0
+      }
+    },
+    {
+      "rule_id": "R4-no-outreach-if-opted-out",
+      "version": "1.0",
+      "title": "No outreach to customers who opted out",
+      "description": "A meeting invitation may not be drafted for a customer who has opted out of marketing contact. The plan is still prepared and is held. The rule is checked again when a plan is approved.",
+      "applies_to": [
+        "create_meeting_invite"
+      ],
+      "parameters": {}
+    },
+    {
+      "rule_id": "R5-approval-token",
+      "version": "1.2",
+      "title": "A person approved this plan version",
+      "description": "A draft is released only with a signed approval token for this plan version. The token is issued from the stored approval when a person approves, names that person and their role, and lasts 10 minutes. The app holds the token to the version of the plan in its own plan store, and the drafts gateway checks the token again on its side.",
+      "applies_to": [
+        "release_draft"
+      ],
+      "parameters": {
+        "token_lifetime_seconds": 600
+      }
+    },
+    {
+      "rule_id": "R6-tool-scope",
+      "version": "1.1",
+      "title": "Agents and people only call the tools in their scope",
+      "description": "Every tool call is checked against the caller's scope. A call outside the scope, or to a tool that does not exist, is refused and recorded. The caller is told the same for both, and the record says which it was. A signed-in person has a read-only scope for the screens. Finding a tool through discovery grants nothing: the scope is checked on every call.",
+      "applies_to": [
+        "call_tool"
+      ],
+      "parameters": {}
+    },
+    {
+      "rule_id": "R7-large-amount",
+      "version": "1.0",
+      "title": "Large amounts get a full review",
+      "description": "A recommendation above $250,000 is allowed, but the plan cannot use the fast lane. It goes to full review.",
+      "applies_to": [
+        "invest_cash",
+        "reinvest_maturing_cd"
+      ],
+      "parameters": {
+        "review_above": 250000.0
+      }
+    },
+    {
+      "rule_id": "R8-full-review-approver",
+      "version": "1.1",
+      "title": "Full review needs a supervisor",
+      "description": "A plan in the full-review lane can be approved only by a user whose role is supervisor. The lane is worked out again at approval, on the plan after any edits and from the customer's record as it is then. So neither an edit nor a record that changed while the plan waited avoids this rule. An approval can move a plan into full review and never out of it. An advisor or a supervisor may approve a plan in the fast lane.",
+      "applies_to": [
+        "approve_plan"
+      ],
+      "parameters": {
+        "approver_role": "supervisor"
+      }
+    },
+    {
+      "rule_id": "R9-amount-on-record",
+      "version": "1.0",
+      "title": "The amount fits the kind and the records",
+      "description": "An amount must be above zero. Investing cash and reinvesting a deposit need an amount. A request for details and a review carry none. A reinvestment may not be more than the certificates of deposit that mature within 60 days. An amount held outside the bank may not be more than the estimate from payments on record. The policy reads both from the bank's records. It does not take them from the proposal.",
+      "applies_to": [
+        "invest_cash",
+        "reinvest_maturing_cd",
+        "consolidate_held_away",
+        "request_data",
+        "schedule_review"
+      ],
+      "parameters": {
+        "maturity_window_days": 60
+      }
+    },
+    {
+      "rule_id": "R10-run-budget",
+      "version": "1.1",
+      "title": "A run has a budget of tool calls and model calls",
+      "description": "An agent's work on one household in one run may make at most 60 tool calls and 20 model calls. Every attempt at a tool call counts, whether it then runs, is refused or is not valid. The next call is refused and the run stops. The settings RUN_MAX_TOOL_CALLS and RUN_MAX_MODEL_CALLS can lower these numbers. They cannot raise them. Only calls by agents count. Reads by the policy, the release code and people do not.",
+      "applies_to": [
+        "spend_budget"
+      ],
+      "parameters": {
+        "max_tool_calls": 60,
+        "max_model_calls": 20
+      }
+    },
+    {
+      "rule_id": "R11-tools-switched-off",
+      "version": "1.1",
+      "title": "Tool calls can be switched off",
+      "description": "Setting AGENT_TOOLS_ENABLED to false refuses every tool call by an agent. DISABLED_TOOLS names single tools that nobody may call. Both are read when the app starts, so a change takes a restart. The switch is judged before the caller's scope, on every tool call.",
+      "applies_to": [
+        "call_tool"
+      ],
+      "parameters": {}
+    },
+    {
+      "rule_id": "R12-run-binding",
+      "version": "1.0",
+      "title": "A run touches only its own household and plan",
+      "description": "The planner, the checker, the policy and the release code work on one household. The household and the plan of a tool call are taken from the run. A call that names another household or plan is refused. The insight scan, the Ask agent and signed-in people read across the whole book.",
+      "applies_to": [
+        "bind_to_run"
+      ],
+      "parameters": {}
+    },
+    {
+      "rule_id": "R13-checked-before-draft",
+      "version": "1.0",
+      "title": "Only a checked plan is drafted",
+      "description": "A plan document or a meeting invitation is saved as a draft only for the stored version of a plan that has passed the check step.",
+      "applies_to": [
+        "create_draft"
+      ],
+      "parameters": {}
+    }
+  ],
+  "agents": [
+    {
+      "agent": "agent:insight",
+      "purpose": "Scans the book for signals worth an advisor's time.",
+      "tools": [
+        "banking.get_accounts",
+        "banking.get_cash_flow_summary",
+        "banking.list_transactions",
+        "profile.list_book",
+        "profile.get_profile",
+        "scoring.score_household"
+      ],
+      "can_write": false,
+      "whole_book": true,
+      "model_tools": [],
+      "discovers": false
+    },
+    {
+      "agent": "agent:planner",
+      "purpose": "Builds the plan for one household.",
+      "tools": [
+        "banking.get_accounts",
+        "banking.get_cash_flow_summary",
+        "banking.list_transactions",
+        "profile.get_profile",
+        "planning.project_plan",
+        "products.list_portfolios",
+        "products.get_portfolio",
+        "scoring.score_household",
+        "plan.propose_recommendation",
+        "plan.add_finding",
+        "plan.add_open_question",
+        "plan.finish"
+      ],
+      "can_write": false,
+      "whole_book": false,
+      "model_tools": [
+        "products.list_portfolios",
+        "planning.project_plan",
+        "banking.list_transactions",
+        "plan.propose_recommendation",
+        "plan.add_finding",
+        "plan.add_open_question",
+        "plan.finish"
+      ],
+      "discovers": false
+    },
+    {
+      "agent": "agent:checker",
+      "purpose": "Checks each statement of a plan against its evidence. Did not write the plan.",
+      "tools": [
+        "banking.get_accounts",
+        "banking.get_cash_flow_summary",
+        "banking.list_transactions",
+        "profile.get_profile",
+        "planning.project_plan",
+        "products.list_portfolios",
+        "products.get_portfolio"
+      ],
+      "can_write": false,
+      "whole_book": false,
+      "model_tools": [],
+      "discovers": false
+    },
+    {
+      "agent": "agent:ask",
+      "purpose": "Answers the advisor's questions with cited records. Read only.",
+      "tools": [
+        "banking.get_accounts",
+        "banking.get_cash_flow_summary",
+        "banking.list_transactions",
+        "profile.list_book",
+        "profile.get_profile",
+        "planning.project_plan",
+        "products.list_portfolios",
+        "products.get_portfolio",
+        "scoring.score_household",
+        "drafts.get_draft",
+        "book.get_plan",
+        "book.list_queue",
+        "book.list_insights",
+        "catalogue.find_tools",
+        "catalogue.describe_tool"
+      ],
+      "can_write": false,
+      "whole_book": true,
+      "model_tools": [
+        "profile.get_profile",
+        "banking.get_accounts",
+        "banking.get_cash_flow_summary",
+        "scoring.score_household",
+        "book.get_plan",
+        "book.list_insights",
+        "catalogue.find_tools",
+        "catalogue.describe_tool"
+      ],
+      "discovers": true
+    },
+    {
+      "agent": "system:policy",
+      "purpose": "The policy code. Reads the customer's records itself before each decision.",
+      "tools": [
+        "banking.get_accounts",
+        "banking.get_cash_flow_summary",
+        "banking.list_transactions",
+        "profile.get_profile",
+        "products.get_portfolio"
+      ],
+      "can_write": false,
+      "whole_book": false,
+      "model_tools": [],
+      "discovers": false
+    },
+    {
+      "agent": "system:release",
+      "purpose": "Plain code, no model. Creates drafts and releases them after a person approves.",
+      "tools": [
+        "drafts.create_plan_draft",
+        "drafts.create_meeting_invite_draft",
+        "drafts.release_draft",
+        "drafts.get_draft"
+      ],
+      "can_write": true,
+      "whole_book": false,
+      "model_tools": [],
+      "discovers": false
+    },
+    {
+      "agent": "user",
+      "purpose": "An advisor or supervisor using the app. Reads the records the screens show. Read only.",
+      "tools": [
+        "banking.get_accounts",
+        "banking.get_cash_flow_summary",
+        "profile.list_book",
+        "profile.get_profile",
+        "scoring.score_household",
+        "drafts.get_draft"
+      ],
+      "can_write": false,
+      "whole_book": true,
+      "model_tools": [],
+      "discovers": false
+    }
+  ],
+  "tools": [
+    {
+      "name": "banking.get_accounts",
+      "gateway": "banking",
+      "description": "Read a household's accounts at the bank, with balances and totals for liquid cash, deposits, investments and debts.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": false,
+      "effect": "read",
+      "model_name": "get_accounts",
+      "binds": [
+        "household_id"
+      ],
+      "guards": [],
+      "timeout_seconds": 10.0,
+      "retry_safe": true
+    },
+    {
+      "name": "banking.get_cash_flow_summary",
+      "gateway": "banking",
+      "description": "Read a household's average monthly income, spending and surplus, regular payments to outside investment firms, and large one-off items.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": false,
+      "effect": "read",
+      "model_name": "get_cash_flow_summary",
+      "binds": [
+        "household_id"
+      ],
+      "guards": [],
+      "timeout_seconds": 10.0,
+      "retry_safe": true
+    },
+    {
+      "name": "banking.list_transactions",
+      "gateway": "banking",
+      "description": "List a household's transactions, newest first. Filter by counterparty or category.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": false,
+      "effect": "read",
+      "model_name": "list_transactions",
+      "binds": [
+        "household_id"
+      ],
+      "guards": [],
+      "timeout_seconds": 10.0,
+      "retry_safe": true
+    },
+    {
+      "name": "profile.list_book",
+      "gateway": "profile",
+      "description": "List the households in the book, with city, segment and whether an advisor covers them. covered=false gives those with no advisor.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": false,
+      "effect": "read",
+      "model_name": "list_book",
+      "binds": [],
+      "guards": [],
+      "timeout_seconds": 10.0,
+      "retry_safe": true
+    },
+    {
+      "name": "profile.get_profile",
+      "gateway": "profile",
+      "description": "Read a household's customer record: members, risk tolerance, goals, known payments, life events, consent and the date it was last reviewed.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": false,
+      "effect": "read",
+      "model_name": "get_profile",
+      "binds": [
+        "household_id"
+      ],
+      "guards": [],
+      "timeout_seconds": 10.0,
+      "retry_safe": true
+    },
+    {
+      "name": "planning.project_plan",
+      "gateway": "planning",
+      "description": "Run the bank's planning engine for a household: a projection of cash and investments year by year, and the chance of meeting each goal, with a proposed investment and if nothing changes. Use it for every number about the future. The engine does the arithmetic, so the same inputs always give the same result.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": false,
+      "effect": "read",
+      "model_name": "project_plan",
+      "binds": [
+        "household_id"
+      ],
+      "guards": [],
+      "timeout_seconds": 20.0,
+      "retry_safe": true
+    },
+    {
+      "name": "products.list_portfolios",
+      "gateway": "products",
+      "description": "List the bank's model portfolios, with risk band, expected return, fee, minimum and whether each is on the approved shelf.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": false,
+      "effect": "read",
+      "model_name": "list_portfolios",
+      "binds": [],
+      "guards": [],
+      "timeout_seconds": 10.0,
+      "retry_safe": true
+    },
+    {
+      "name": "products.get_portfolio",
+      "gateway": "products",
+      "description": "Read one model portfolio: risk band, expected return, fee, minimum, shelf status and disclosures.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": false,
+      "effect": "read",
+      "model_name": "get_portfolio",
+      "binds": [],
+      "guards": [],
+      "timeout_seconds": 10.0,
+      "retry_safe": true
+    },
+    {
+      "name": "scoring.score_household",
+      "gateway": "scoring",
+      "description": "Read a household's priority score from the bank's scorecard, 0 to 100, with the reason codes behind it.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": false,
+      "effect": "read",
+      "model_name": "score_household",
+      "binds": [
+        "household_id"
+      ],
+      "guards": [],
+      "timeout_seconds": 10.0,
+      "retry_safe": true
+    },
+    {
+      "name": "drafts.create_plan_draft",
+      "gateway": "drafts",
+      "description": "Save the plan document as a draft for the advisor. Only a plan that has passed the check step can be drafted. Nothing leaves the bank.",
+      "writes": true,
+      "needs_approval_token": false,
+      "local": false,
+      "effect": "write",
+      "model_name": "create_plan_draft",
+      "binds": [
+        "plan_id"
+      ],
+      "guards": [
+        "R13-checked-before-draft"
+      ],
+      "timeout_seconds": 10.0,
+      "retry_safe": true
+    },
+    {
+      "name": "drafts.create_meeting_invite_draft",
+      "gateway": "drafts",
+      "description": "Save a meeting invitation as a draft for the advisor. Refused if the customer opted out of contact. Nothing is sent.",
+      "writes": true,
+      "needs_approval_token": false,
+      "local": false,
+      "effect": "write",
+      "model_name": "create_meeting_invite_draft",
+      "binds": [
+        "plan_id",
+        "household_id"
+      ],
+      "guards": [
+        "R13-checked-before-draft",
+        "R4-no-outreach-if-opted-out"
+      ],
+      "timeout_seconds": 10.0,
+      "retry_safe": true
+    },
+    {
+      "name": "drafts.release_draft",
+      "gateway": "drafts",
+      "description": "Mark a draft as released to the advisor. Needs the approval token issued when a person approved this plan version.",
+      "writes": true,
+      "needs_approval_token": true,
+      "local": false,
+      "effect": "write",
+      "model_name": "release_draft",
+      "binds": [],
+      "guards": [
+        "R5-approval-token"
+      ],
+      "timeout_seconds": 10.0,
+      "retry_safe": false
+    },
+    {
+      "name": "drafts.get_draft",
+      "gateway": "drafts",
+      "description": "Read a draft or a released document by its id, with its status.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": false,
+      "effect": "read",
+      "model_name": "get_draft",
+      "binds": [],
+      "guards": [],
+      "timeout_seconds": 10.0,
+      "retry_safe": true
+    },
+    {
+      "name": "plan.propose_recommendation",
+      "gateway": "local",
+      "description": "Propose one recommendation. The bank's policy checks it against the customer's records. If it is refused, the result names the rule and, for an amount, the most that would pass. Read it and propose something that fits.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": true,
+      "effect": "run",
+      "model_name": "propose_recommendation",
+      "binds": [],
+      "guards": [],
+      "timeout_seconds": null,
+      "retry_safe": false
+    },
+    {
+      "name": "plan.add_finding",
+      "gateway": "local",
+      "description": "Record one fact about the household that matters to the plan, with its evidence refs.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": true,
+      "effect": "run",
+      "model_name": "add_finding",
+      "binds": [],
+      "guards": [],
+      "timeout_seconds": null,
+      "retry_safe": false
+    },
+    {
+      "name": "plan.add_open_question",
+      "gateway": "local",
+      "description": "Record one question the advisor should ask the customer, with the evidence refs that raise it.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": true,
+      "effect": "run",
+      "model_name": "add_open_question",
+      "binds": [],
+      "guards": [],
+      "timeout_seconds": null,
+      "retry_safe": false
+    },
+    {
+      "name": "plan.finish",
+      "gateway": "local",
+      "description": "Finish the plan with a summary. Call this once, last.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": true,
+      "effect": "run",
+      "model_name": "finish",
+      "binds": [],
+      "guards": [],
+      "timeout_seconds": null,
+      "retry_safe": false
+    },
+    {
+      "name": "book.get_plan",
+      "gateway": "local",
+      "description": "Read a stored plan, by plan id or the latest for a household. Includes the proposals the policy refused.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": true,
+      "effect": "read",
+      "model_name": "get_plan",
+      "binds": [],
+      "guards": [],
+      "timeout_seconds": null,
+      "retry_safe": false
+    },
+    {
+      "name": "book.list_queue",
+      "gateway": "local",
+      "description": "List the plans waiting in the advisor's queue, highest score first.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": true,
+      "effect": "read",
+      "model_name": "list_queue",
+      "binds": [],
+      "guards": [],
+      "timeout_seconds": null,
+      "retry_safe": false
+    },
+    {
+      "name": "book.list_insights",
+      "gateway": "local",
+      "description": "List insight cards, highest score first: money leaving for outside firms, idle cash, maturing deposits. Leave household_id empty for the whole book.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": true,
+      "effect": "read",
+      "model_name": "list_insights",
+      "binds": [],
+      "guards": [],
+      "timeout_seconds": null,
+      "retry_safe": false
+    },
+    {
+      "name": "catalogue.find_tools",
+      "gateway": "local",
+      "description": "Search for a tool by what it does. Returns the read tools you are allowed to use that match. A tool found here can be called on your next turn.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": true,
+      "effect": "read",
+      "model_name": "find_tools",
+      "binds": [],
+      "guards": [],
+      "timeout_seconds": null,
+      "retry_safe": false
+    },
+    {
+      "name": "catalogue.describe_tool",
+      "gateway": "local",
+      "description": "Read how to call one tool: its arguments and what it returns. The tool can be called on your next turn.",
+      "writes": false,
+      "needs_approval_token": false,
+      "local": true,
+      "effect": "read",
+      "model_name": "describe_tool",
+      "binds": [],
+      "guards": [],
+      "timeout_seconds": null,
+      "retry_safe": false
+    }
+  ],
+  "absent_capabilities": [
+    "Place a trade",
+    "Move money",
+    "Send anything to a customer",
+    "Change a customer record",
+    "Decline or turn down a customer"
+  ],
+  "limits": {
+    "agent_tools_enabled": true,
+    "disabled_tools": [],
+    "max_tool_calls": 60,
+    "max_model_calls": 20
+  }
+}

@@ -1,0 +1,64 @@
+/* Full Book brand tokens. Every colour, size and space in the app comes from here.
+   Contrast ratios are listed in README.md beside this file. */
+
+:root {
+  /* Paper and ink */
+  --paper: #f5f0e6;
+  --paper-raised: #fbf8f2;
+  --paper-sunk: #ece5d6;
+  --ink: #1a1f1b;
+  --ink-2: #454c46;
+  --ink-3: #5f665f;
+  --rule: #d8cfbd;
+  --rule-strong: #b9ae98;
+  --field: #8a8271; /* the edge of an input: 3.4:1 on paper, 3.6:1 on raised paper */
+
+  /* Brand green: the spine of the book */
+  --green: #1d4b39;
+  --green-deep: #123327;
+  --green-tint: #e2eadd;
+
+  /* Brass: used sparingly, for the agent's mark and for things that wait on a person */
+  --brass: #a9802f;
+  --brass-ink: #76561a;
+  --brass-tint: #f1e6cc;
+  --brass-light: #d2a85a;
+
+  /* Rust: refusals only */
+  --rust: #9c3a1e;
+  --rust-tint: #f4e1d8;
+
+  /* Slate: requests for data */
+  --slate: #34556b;
+  --slate-tint: #dfe7ea;
+
+  /* Type */
+  --serif: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --sans: 'Instrument Sans Variable', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.8125rem; /* 13 */
+  --text-md: 0.9375rem; /* 15, body */
+  --text-lg: 1.0625rem; /* 17, plan sentences */
+  --text-xl: 1.375rem; /* 22 */
+  --text-2xl: 1.875rem; /* 30 */
+  --text-3xl: 2.625rem; /* 42 */
+
+  /* Space: a 4px grid */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 72px;
+
+  --radius: 3px;
+  --rail: 224px;
+  --panel: 420px;
+  --shadow-panel: -18px 0 40px -28px rgb(26 31 27 / 0.45);
+  --shadow-pop: 0 18px 50px -20px rgb(26 31 27 / 0.45);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

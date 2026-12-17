@@ -1,0 +1,14 @@
+# Debugging only. Publishes the gateways on the host, on 127.0.0.1.
+#
+#   docker compose -f compose.yaml -f compose.debug.yaml up --build
+#
+# compose.yaml on its own does not publish this port: only the app reaches the
+# gateways. With this file you can call them from the host, for example to run
+# the backend outside a container (make dev-backend) or to look at /health.
+# A tool call still needs a caller token signed with CALLER_SIGNING_KEY, and
+# POST /admin/reset still needs the X-Admin-Secret header.
+
+services:
+  gateways:
+    ports:
+      - "127.0.0.1:8100:8100"

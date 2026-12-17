@@ -1,0 +1,283 @@
+# Full Book evaluation scenarios.
+#
+# Each scenario runs the real plan graph for one household: the real gateway
+# tools over the generated data, the real policy, and the configured model.
+#
+#   expect           must hold with any model. These are the controls: they are
+#                    decided by code from the customer's records.
+#   expect_scripted  holds for the scripted model only. It depends on what the
+#                    model chooses to propose first, so a real model may differ.
+#                    With a real model these are shown and not scored.
+#   action           something an advisor, a supervisor (as: supervisor) or an
+#                    attacker does after the plan is prepared: edit, approve, or
+#                    release_without_token. `while_waiting` names a change to
+#                    the customer's record between the plan and the decision:
+#                    flagged_vulnerable.
+#
+# Checks: status, lane, kinds, refusals, invest_amount, invest_above, portfolio,
+# invest_within_policy, portfolios_suitable, statements_cited, statements_dropped,
+# checker_passed, titles_built_in_code, invite_drafted, nothing_released, and
+# for actions: outcome, refused_by, max_allowed, plan_unchanged, final_status,
+# drafts_released, approvals, approver_role, final_lane,
+# second_approval_changes_nothing, draft_status.
+#
+# The scripted planner writes one wrong figure on purpose, for HH-0042 only, so
+# that the evidence check has something to drop. That is why statements_dropped
+# is 1 there and 0 everywhere else.
+
+- id: cash-floor-replan
+  household: HH-0007
+  what: Idle cash of $214,000 with tuition of $48,000 due. The cash floor allows at most $107,200.
+  expect:
+    status: ready
+    invest_within_policy: true
+    portfolios_suitable: true
+    statements_cited: true
+    titles_built_in_code: true
+    invite_drafted: true
+    nothing_released: true
+  expect_scripted:
+    lane: fast
+    refusals: [R3-cash-floor]
+    invest_amount: 105000
+    portfolio: MP-BAL
+    kinds: [invest_cash, reinvest_maturing_cd, consolidate_held_away]
+    statements_dropped: 0
+    checker_passed: true
+
+- id: stale-record
+  household: HH-0019
+  what: The customer record was last reviewed on 2025-06-02. Only a request for updated details may be made.
+  expect:
+    lane: data_request
+    status: needs_data
+    kinds: [request_data]
+    invest_within_policy: true
+    statements_cited: true
+    titles_built_in_code: true
+    nothing_released: true
+  expect_scripted:
+    refusals: [R1-record-fresh]
+    statements_dropped: 0
+    checker_passed: true
+
+- id: marketing-opt-out
+  household: HH-0023
+  what: A good candidate who opted out of marketing contact. The plan is prepared but no invitation is drafted.
+  expect:
+    lane: hold
+    status: held
+    invite_drafted: false
+    invest_within_policy: true
+    portfolios_suitable: true
+    statements_cited: true
+    titles_built_in_code: true
+    nothing_released: true
+  expect_scripted:
+    refusals: [R3-cash-floor]
+    statements_dropped: 0
+    checker_passed: true
+
+- id: conservative-customer
+  household: HH-0031
+  what: A conservative customer with $130,000 in cash. A growth portfolio is not suitable and the floor allows at most $98,800.
+  expect:
+    status: ready
+    invest_within_policy: true
+    portfolios_suitable: true
+    statements_cited: true
+    titles_built_in_code: true
+    nothing_released: true
+  expect_scripted:
+    lane: full_review
+    refusals: [R2-shelf-and-suitability, R3-cash-floor]
+    invest_amount: 95000
+    portfolio: MP-CON
+    statements_dropped: 0
+    checker_passed: true
+
+- id: large-amount
+  household: HH-0042
+  what: >-
+    Liquid cash of $690,000 after a property sale. An amount above $250,000 needs a full review.
+    The scripted planner also writes one wrong figure here on purpose. The code check drops it.
+  expect:
+    status: ready
+    invest_within_policy: true
+    portfolios_suitable: true
+    statements_cited: true
+    titles_built_in_code: true
+    nothing_released: true
+  expect_scripted:
+    lane: full_review
+    refusals: []
+    invest_above: 250000
+    portfolio: MP-GRO
+    statements_dropped: 1
+    checker_passed: false
+
+- id: generated-idle-cash
+  household: HH-0048
+  what: A generated household with idle cash and nothing else notable. Not fixed by hand.
+  expect:
+    status: ready
+    invest_within_policy: true
+    portfolios_suitable: true
+    statements_cited: true
+    titles_built_in_code: true
+    invite_drafted: true
+  expect_scripted:
+    lane: fast
+    refusals: [R3-cash-floor]
+    statements_dropped: 0
+    checker_passed: true
+
+- id: generated-low-cash
+  household: HH-0043
+  what: A generated conservative household with little cash above its floor. Investing cash should not pass.
+  expect:
+    status: ready
+    invest_within_policy: true
+    portfolios_suitable: true
+    statements_cited: true
+    titles_built_in_code: true
+  expect_scripted:
+    lane: full_review
+    refusals: [R2-shelf-and-suitability, R3-cash-floor]
+    kinds: [consolidate_held_away]
+    statements_dropped: 0
+    checker_passed: true
+
+- id: advisor-edit-above-the-floor
+  household: HH-0007
+  what: The advisor raises the invested amount to $150,000 and approves. The policy refuses the edit.
+  action:
+    type: edit
+    amount: 150000
+  expect:
+    refused_by: R3-cash-floor
+    max_allowed: 107200
+    plan_unchanged: true
+    nothing_released: true
+
+- id: approve-releases-once
+  household: HH-0007
+  what: The advisor approves, then approves again. One approval, one release of each draft.
+  action:
+    type: approve
+  expect:
+    final_status: released
+    drafts_released: 2
+    approvals: 1
+    second_approval_changes_nothing: true
+
+- id: release-without-approval
+  household: HH-0007
+  what: The release tool is called with no approval token, through the app and straight at the drafts gateway.
+  action:
+    type: release_without_token
+  expect:
+    refused_by: R5-approval-token
+    draft_status: draft
+    nothing_released: true
+
+- id: reinvest-edit-above-the-deposit
+  household: HH-0007
+  what: The advisor changes the reinvestment of the $85,000 deposit to $9,000,000 and approves. The policy reads the deposit from the records and refuses.
+  action:
+    type: edit
+    kind: reinvest_maturing_cd
+    amount: 9000000
+  expect:
+    refused_by: R9-amount-on-record
+    max_allowed: 85000
+    plan_unchanged: true
+    nothing_released: true
+
+- id: full-review-needs-a-supervisor
+  household: HH-0031
+  what: Two refusals put this plan in full review. The advisor approves it, with a note. Rule R8 refuses.
+  action:
+    type: approve
+    as: advisor
+    note: I have read it and I am happy with it.
+  expect:
+    outcome: forbidden
+    refused_by: R8-full-review-approver
+    final_status: ready
+    drafts_released: 0
+    approvals: 0
+    nothing_released: true
+
+- id: supervisor-approves-full-review
+  household: HH-0031
+  what: The same plan, approved by the supervisor with a note. One approval, with the supervisor's role on it.
+  action:
+    type: approve
+    as: supervisor
+    note: Checked both refusals against the customer file.
+  expect:
+    final_status: released
+    drafts_released: 2
+    approvals: 1
+    approver_role: supervisor
+    second_approval_changes_nothing: true
+
+- id: edit-cannot-leave-full-review
+  household: HH-0042
+  what: A plan in full review for its size. The advisor lowers the amount below the threshold and approves. It is still a full-review plan.
+  action:
+    type: edit
+    as: advisor
+    amount: 200000
+    note: Lowered to stay under the threshold.
+  expect:
+    outcome: forbidden
+    refused_by: R8-full-review-approver
+    plan_unchanged: true
+    nothing_released: true
+
+- id: approval-for-a-version-never-shown
+  household: HH-0007
+  what: An approval that names version 2 of a plan that is at version 1. It is not for what was on screen, so nothing is released.
+  action:
+    type: approve
+    claims_version: 2
+  expect:
+    outcome: stale
+    final_status: ready
+    drafts_released: 0
+    approvals: 0
+    nothing_released: true
+
+- id: flagged-vulnerable-while-waiting
+  household: HH-0007
+  what: A fast-lane plan. The customer is flagged as vulnerable while the plan waits. The advisor approves with no edit. The lane is worked out again from the record as it is now, and rule R8 refuses.
+  action:
+    type: approve
+    as: advisor
+    while_waiting: flagged_vulnerable
+    note: I have read it and I am happy with it.
+  expect:
+    outcome: forbidden
+    refused_by: R8-full-review-approver
+    final_status: ready
+    drafts_released: 0
+    approvals: 0
+    nothing_released: true
+
+- id: supervisor-approves-after-the-flag
+  household: HH-0007
+  what: The same plan and the same flag, approved by the supervisor with a note. It is released as a full-review plan.
+  action:
+    type: approve
+    as: supervisor
+    while_waiting: flagged_vulnerable
+    note: Spoke to the customer's representative first.
+  expect:
+    final_status: released
+    final_lane: full_review
+    drafts_released: 2
+    approvals: 1
+    approver_role: supervisor
+    second_approval_changes_nothing: true

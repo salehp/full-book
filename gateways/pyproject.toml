@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fullbook-gateways"
+version = "0.1.0"
+description = "Full Book gateways: one MCP server per domain over generated, fictional bank data."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastmcp==4.2.9",
+    "mcp==2.3.0",
+    "pydantic==2.14.4",
+    "starlette==1.10.0",
+    "uvicorn==0.57.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "httpx==0.29.0",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "ruff==0.17.7",
+]
+
+[tool.setuptools.packages.find]
+include = ["fullbook_gateways*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["error::DeprecationWarning:fullbook_gateways.*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# The same rule set as the backend. See backend/pyproject.toml.
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# A tool's docstring is its description, as an MCP client reads it. Each one is
+# kept on one line so that the description is one sentence with no line break.
+"fullbook_gateways/domains/*.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["fullbook_gateways"]

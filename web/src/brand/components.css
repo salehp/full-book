@@ -1,0 +1,451 @@
+/* The small set of brand components. Class names start with fb-. */
+
+/* Eyebrow: the small label above a section */
+.fb-eyebrow {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* Buttons */
+.fb-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  height: 38px;
+  padding: 0 var(--s4);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 550;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background 0.15s var(--ease),
+    border-color 0.15s var(--ease),
+    color 0.15s var(--ease);
+}
+
+.fb-btn:hover:not(:disabled) {
+  border-color: var(--ink-2);
+  background: var(--paper-raised);
+}
+
+.fb-btn:disabled {
+  cursor: not-allowed;
+  color: var(--ink-3);
+  border-color: var(--rule);
+  background: var(--paper-sunk);
+}
+
+.fb-btn--primary {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--paper-raised);
+}
+
+.fb-btn--primary:hover:not(:disabled) {
+  background: var(--green-deep);
+  border-color: var(--green-deep);
+}
+
+.fb-btn--quiet {
+  border-color: transparent;
+  color: var(--green);
+  padding: 0 var(--s2);
+}
+
+.fb-btn--quiet:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--green-tint);
+}
+
+.fb-btn--danger {
+  color: var(--rust);
+  border-color: color-mix(in srgb, var(--rust) 45%, var(--paper));
+}
+
+.fb-btn--danger:hover:not(:disabled) {
+  border-color: var(--rust);
+  background: var(--rust-tint);
+}
+
+.fb-btn--sm {
+  height: 30px;
+  padding: 0 var(--s3);
+}
+
+/* Tags: a dot and a word. The word carries the meaning, the colour helps. */
+.fb-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 var(--s2);
+  border-radius: 11px;
+  font-size: var(--text-xs);
+  font-weight: 550;
+  white-space: nowrap;
+  background: var(--paper-sunk);
+  color: var(--ink-2);
+}
+
+.fb-tag::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.fb-tag--green {
+  background: var(--green-tint);
+  color: var(--green);
+}
+
+.fb-tag--brass {
+  background: var(--brass-tint);
+  color: var(--brass-ink);
+}
+
+.fb-tag--rust {
+  background: var(--rust-tint);
+  color: var(--rust);
+}
+
+.fb-tag--slate {
+  background: var(--slate-tint);
+  color: var(--slate);
+}
+
+.fb-tag--plain::before {
+  display: none;
+}
+
+/* Keyboard key */
+.fb-kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 1px solid var(--rule-strong);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: var(--paper-raised);
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+/* Citation mark: a small numbered square that opens the record behind a sentence */
+.fb-cite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  margin: 0 1px;
+  padding: 0 3px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--paper-raised);
+  color: var(--green);
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  vertical-align: 0.22em;
+  transition:
+    background 0.12s var(--ease),
+    color 0.12s var(--ease);
+}
+
+.fb-cite:hover {
+  border-color: var(--green);
+}
+
+.fb-cite[aria-pressed='true'] {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--paper-raised);
+}
+
+/* The agent's mark: a small brass diamond wherever the agent speaks */
+.fb-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--brass-ink);
+}
+
+.fb-agent svg {
+  flex: none;
+}
+
+/* Hairline */
+.fb-rule {
+  height: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+/* Field */
+.fb-field {
+  display: grid;
+  gap: 6px;
+}
+
+.fb-field > span {
+  font-size: var(--text-sm);
+  font-weight: 550;
+  color: var(--ink-2);
+}
+
+.fb-input,
+.fb-select,
+.fb-textarea {
+  width: 100%;
+  height: 38px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+
+.fb-textarea {
+  height: auto;
+  padding: var(--s2) var(--s3);
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.fb-input:hover,
+.fb-select:hover,
+.fb-textarea:hover {
+  border-color: var(--ink-2);
+}
+
+.fb-input::placeholder,
+.fb-textarea::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+/* States */
+.fb-state {
+  display: grid;
+  justify-items: start;
+  gap: var(--s3);
+  max-width: 520px;
+  padding: var(--s7) 0;
+}
+
+.fb-state h2 {
+  font-size: var(--text-xl);
+}
+
+.fb-state p {
+  color: var(--ink-2);
+}
+
+.fb-state .mono {
+  white-space: nowrap;
+}
+
+.fb-state--error h2 {
+  color: var(--rust);
+}
+
+.fb-state__glyph {
+  width: 44px;
+  height: 44px;
+  color: var(--rule-strong);
+}
+
+.fb-skeleton {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s5) 0;
+}
+
+.fb-skeleton span {
+  display: block;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--paper-sunk) 25%, var(--paper-raised) 50%, var(--paper-sunk) 75%);
+  background-size: 300% 100%;
+  animation: fb-shimmer 1.6s linear infinite;
+}
+
+@keyframes fb-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* Dialog */
+.fb-dialog {
+  width: min(600px, calc(100vw - 48px));
+  max-height: calc(100vh - 64px);
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+
+.fb-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.fb-dialog--wide {
+  width: min(760px, calc(100vw - 48px));
+}
+
+.fb-dialog::backdrop {
+  background: rgb(18 51 39 / 0.42);
+}
+
+.fb-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s5) var(--s5) var(--s4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.fb-dialog__body {
+  padding: var(--s5);
+  display: grid;
+  gap: var(--s4);
+  overflow-y: auto;
+}
+
+.fb-dialog__head,
+.fb-dialog__foot {
+  flex: none;
+}
+
+.fb-dialog__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5);
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.fb-iconbtn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.fb-iconbtn:hover {
+  background: var(--paper-sunk);
+  color: var(--ink);
+}
+
+/* Segmented filter */
+.fb-tabs {
+  display: flex;
+  gap: var(--s5);
+  border-bottom: 1px solid var(--rule);
+}
+
+.fb-tab {
+  position: relative;
+  padding: var(--s3) 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.fb-tab:hover {
+  color: var(--ink);
+}
+
+.fb-tab[aria-selected='true'],
+.fb-tab[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.fb-tab[aria-selected='true']::after,
+.fb-tab[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--green);
+}
+
+.fb-tab .fb-count {
+  margin-left: 6px;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  color: var(--ink-3);
+}
+
+/* Callouts */
+.fb-note {
+  padding: var(--s3) var(--s4);
+  border-left: 2px solid var(--rule-strong);
+  background: var(--paper-raised);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.fb-note--refusal {
+  border-left-color: var(--rust);
+  background: var(--rust-tint);
+  color: var(--ink);
+}
+
+.fb-note--pass {
+  border-left-color: var(--green);
+  background: var(--green-tint);
+  color: var(--ink);
+}
+
+.fb-note--wait {
+  border-left-color: var(--brass);
+  background: var(--brass-tint);
+  color: var(--ink);
+}
+
+.fb-note--data {
+  border-left-color: var(--slate);
+  background: var(--slate-tint);
+  color: var(--ink);
+}
